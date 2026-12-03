@@ -13,6 +13,10 @@ namespace ImageClassifier.ML
             ["roses"] = "Gül",
             ["sunflowers"] = "Ayçiçeği",
             ["tulips"] = "Lale",
+            ["siamese cat"] = "Siyam kedisi",
+            ["tabby cat"] = "Tekir kedi",
+            ["tiger"] = "Kaplan",
+            ["zebra"] = "Zebra",
         };
 
         public static string ToDisplay(string label) =>
