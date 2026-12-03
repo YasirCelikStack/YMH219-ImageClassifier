@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- TensorFlow'un yerel (native) kütüphanesi yalnızca 64 bit Windows için var -->
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ML.NET çekirdeği -->
+    <PackageReference Include="Microsoft.ML" Version="4.0.2" />
+    <!-- Resim dosyasını bayt olarak okuyan dönüşüm (LoadRawImageBytes) -->
+    <PackageReference Include="Microsoft.ML.ImageAnalytics" Version="4.0.2" />
+    <!-- Görüntü sınıflandırma eğiticisi (transfer learning, MobileNetV2) -->
+    <PackageReference Include="Microsoft.ML.Vision" Version="4.0.2" />
+    <!-- ML.NET Vision'ın kullandığı TensorFlow'un Windows (CPU) kütüphanesi -->
+    <PackageReference Include="SciSharp.TensorFlow.Redist" Version="2.3.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Eğitim veri seti ve test resimleri derleme çıktısına (bin/...) kopyalansın -->
+    <None Include="Dataset\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestImages\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
