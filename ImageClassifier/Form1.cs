@@ -5,8 +5,10 @@ using ImageClassifier.UI;
 namespace ImageClassifier
 {
     /// <summary>
-    /// Ana pencere. Sadece arayüzle ilgilenir; eğitim ve tahmin işleri
-    /// <see cref="ModelTrainer"/> ve <see cref="ImageClassifierService"/> sınıflarındadır.
+    /// Ana pencere. Sadece arayüzle ilgilenir; eğitim <see cref="ModelTrainer"/>'da,
+    /// tahmin <see cref="IImageClassifier"/> uygulayan iki serviste:
+    /// <see cref="ImageClassifierService"/> (çiçek, eğitilen) ve
+    /// <see cref="ImageNetClassifierService"/> (genel, hazır ONNX modeli).
     /// </summary>
     public partial class Form1 : Form
     {
@@ -15,7 +17,8 @@ namespace ImageClassifier
         private static readonly Color ColorBusy = Color.FromArgb(217, 119, 6);
 
         private readonly ModelPaths _paths = ModelPaths.Default();
-        private readonly ImageClassifierService _classifier = new();
+        private readonly ImageClassifierService _flower = new();
+        private readonly ImageNetClassifierService _general = new();
         private readonly ModelTrainer _trainer;
         private readonly Random _random = new();
 
@@ -23,6 +26,8 @@ namespace ImageClassifier
         private readonly string _testImagesFolder = Path.Combine(AppContext.BaseDirectory, "TestImages");
 
         private List<BatchItem> _batchResults = new();
+        private IImageClassifier? _batchClassifier;     // toplu tahminde kullanılan model (CSV için)
+        private string? _currentImagePath;              // ekrandaki resim (model değişince yeniden tahmin)
         private bool _isTraining;
         private bool _isBusy;
 
@@ -32,6 +37,9 @@ namespace ImageClassifier
             _trainer = new ModelTrainer(_paths);
         }
 
+        /// <summary>Başlıkta seçili olan model. Form bunun hangi sınıf olduğunu bilmek zorunda değil.</summary>
+        private IImageClassifier ActiveClassifier => rbGeneral.Checked ? _general : _flower;
+
         // ───────────────────────────── Açılış ─────────────────────────────
 
         private void Form1_Load(object? sender, EventArgs e)
@@ -39,12 +47,28 @@ namespace ImageClassifier
             txtDatasetPath.Text = _datasetFolder;
             ScanDataset(showErrors: false);
             TryLoadModel(showErrors: false);
+            LoadGeneralModel();
 
-            if (!_classifier.IsLoaded)
+            if (!_flower.IsLoaded)
             {
                 Log("Kayıtlı model bulunamadı. 'Modeli Eğit' düğmesine basarak eğitimi başlatın.");
                 SetStatus("Model yok: önce 'Eğitim' sekmesinden modeli eğitin.");
                 tabControl.SelectedTab = tabTrain;
+            }
+        }
+
+        /// <summary>Hazır ImageNet modelini yükler; olmazsa Genel seçeneği kapatılır.</summary>
+        private void LoadGeneralModel()
+        {
+            try
+            {
+                _general.Load(ImageNetClassifierService.DefaultFolder);
+                Log("Genel tanıma modeli (ImageNet, 1000 sınıf) yüklendi.");
+            }
+            catch (ModelLoadException ex)
+            {
+                rbGeneral.Enabled = false;
+                Log("Genel tanıma modeli yüklenemedi: " + ex.Message);
             }
         }
 
@@ -53,9 +77,9 @@ namespace ImageClassifier
         {
             try
             {
-                _classifier.Load(_paths);
+                _flower.Load(_paths);
                 UpdateModelStatus();
-                SetStatus("Model yüklendi. " + (_classifier.Info?.Summary ?? ""));
+                SetStatus("Model yüklendi. " + (_flower.Info?.Summary ?? ""));
                 Log("Model yüklendi: " + _paths.ModelFile);
                 return true;
             }
@@ -74,19 +98,24 @@ namespace ImageClassifier
                 lblModelStatus.BackColor = ColorBusy;
                 lblModelStatus.Text = "Model eğitiliyor...";
             }
-            else if (_classifier.IsLoaded)
-            {
-                lblModelStatus.BackColor = ColorOk;
-                var info = _classifier.Info;
-                lblModelStatus.Text = info != null
-                    ? $"Model hazır · {info.Labels.Count} sınıf · %{info.Accuracy * 100:0.#}"
-                    : "Model hazır";
-            }
             else
             {
-                lblModelStatus.BackColor = ColorBad;
-                lblModelStatus.Text = "Model yok — önce eğitin";
+                var active = ActiveClassifier;
+                lblModelStatus.BackColor = active.IsLoaded ? ColorOk : ColorBad;
+                lblModelStatus.Text = active.StatusText;
             }
+        }
+
+        /// <summary>Çiçek/Genel seçimi değişince: durumu güncelle, ekrandaki resmi yeni modelle tahmin et.</summary>
+        private async void rbMode_CheckedChanged(object? sender, EventArgs e)
+        {
+            // İki radyo düğmesi de olay gönderir; sadece seçili olanınkini işle
+            if (sender is RadioButton { Checked: false }) return;
+
+            UpdateModelStatus();
+            SetStatus("Seçili model: " + ActiveClassifier.Name);
+            if (_currentImagePath != null && File.Exists(_currentImagePath))
+                await ShowAndPredictAsync(_currentImagePath);
         }
 
         // ───────────────────────────── Tahmin sekmesi ─────────────────────────────
@@ -165,14 +194,18 @@ namespace ImageClassifier
             pictureBox.Image = image;
             old?.Dispose();
             lblImageInfo.Text = $"{Path.GetFileName(path)} · {image.Width}×{image.Height}";
+            _currentImagePath = path;
             ClearResult();
 
             // 2) Model yoksa kullanıcıyı yönlendir
-            if (!_classifier.IsLoaded)
+            IImageClassifier classifier = ActiveClassifier;
+            if (!classifier.IsLoaded)
             {
                 lblPredicted.Text = "Model yok";
-                lblConfidence.Text = "Önce 'Eğitim' sekmesinden modeli eğitin.";
-                SetStatus("Tahmin için önce modeli eğitin.");
+                lblConfidence.Text = classifier == _flower
+                    ? "Önce 'Eğitim' sekmesinden modeli eğitin."
+                    : "Genel tanıma modeli yüklenemedi (PretrainedModels klasörü).";
+                SetStatus("Seçili model kullanıma hazır değil.");
                 return;
             }
 
@@ -181,8 +214,8 @@ namespace ImageClassifier
             SetStatus("Tahmin ediliyor...");
             try
             {
-                PredictionResult result = await Task.Run(() => _classifier.Predict(path));
-                ShowResult(result);
+                PredictionResult result = await Task.Run(() => classifier.Predict(path));
+                ShowResult(result, classifier);
                 SetStatus($"Tahmin: {result.DisplayLabel} (%{result.Confidence * 100:0.0})");
             }
             catch (InvalidImageException ex)
@@ -200,8 +233,13 @@ namespace ImageClassifier
             }
         }
 
-        private void ShowResult(PredictionResult result)
+        private void ShowResult(PredictionResult result, IImageClassifier classifier)
         {
+            bool general = classifier == _general;
+            lblResultCaption.Text = general ? "TAHMİN — GENEL MODEL (IMAGENET)" : "TAHMİN — ÇİÇEK MODELİ";
+            lblAllScores.Text = general
+                ? $"EN OLASI {result.Scores.Count} SINIF (1000 sınıf içinden)"
+                : "TÜM SINIFLARIN OLASILIKLARI";
             lblPredicted.Text = LabelNames.ToDisplayWithOriginal(result.PredictedLabel);
             lblConfidence.Text = $"Güven skoru: %{result.Confidence * 100:0.0}";
             lblUncertain.Text = result.IsUncertain
@@ -213,6 +251,7 @@ namespace ImageClassifier
 
         private void ClearResult()
         {
+            lblResultCaption.Text = "TAHMİN EDİLEN KATEGORİ";
             lblPredicted.Text = "—";
             lblConfidence.Text = "Güven skoru: —";
             lblUncertain.Text = "";
@@ -292,7 +331,7 @@ namespace ImageClassifier
             try
             {
                 // Eski modeli bırak: eğitim aynı dosyaya yazacak
-                _classifier.Dispose();
+                _flower.Dispose();
 
                 TrainingReport report = await Task.Run(() => _trainer.Train(dataset, settings, progress));
                 LogReport(report);
@@ -320,7 +359,7 @@ namespace ImageClassifier
                 _isTraining = false;
                 progressTrain.Style = ProgressBarStyle.Continuous;
                 SetBusy(false);
-                if (!_classifier.IsLoaded) TryLoadModel(showErrors: false);  // başarısızsa eski modele dön
+                if (!_flower.IsLoaded) TryLoadModel(showErrors: false);  // başarısızsa eski modele dön
                 UpdateModelStatus();
             }
         }
@@ -379,7 +418,7 @@ namespace ImageClassifier
         private void btnReloadModel_Click(object? sender, EventArgs e)
         {
             if (TryLoadModel(showErrors: true))
-                MessageBox.Show(this, _classifier.Info?.Summary ?? "Model yüklendi.", "Model yüklendi",
+                MessageBox.Show(this, _flower.Info?.Summary ?? "Model yüklendi.", "Model yüklendi",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -401,9 +440,12 @@ namespace ImageClassifier
 
         private async Task RunBatchAsync(string folder)
         {
-            if (!_classifier.IsLoaded)
+            IImageClassifier classifier = ActiveClassifier;
+            if (!classifier.IsLoaded)
             {
-                ShowError("Model yok", "Toplu tahmin için önce modeli eğitin.");
+                ShowError("Model yok", classifier == _flower
+                    ? "Toplu tahmin için önce modeli eğitin."
+                    : "Genel tanıma modeli yüklenemedi.");
                 return;
             }
 
@@ -418,8 +460,10 @@ namespace ImageClassifier
 
             try
             {
-                _batchResults = await Task.Run(() => _classifier.PredictFolder(folder, progress));
+                _batchResults = await Task.Run(() => BatchPredictor.PredictFolder(classifier, folder, progress));
+                _batchClassifier = classifier;
                 FillBatchList(_batchResults);
+                lblBatchSummary.Text = (classifier == _general ? "[Genel] " : "[Çiçek] ") + lblBatchSummary.Text;
                 btnExportCsv.Enabled = _batchResults.Count > 0;
                 SetStatus($"Toplu tahmin bitti: {folder}");
             }
@@ -512,7 +556,8 @@ namespace ImageClassifier
 
             try
             {
-                PredictionCsvExporter.Save(dialog.FileName, _batchResults, _classifier.Labels);
+                PredictionCsvExporter.Save(dialog.FileName, _batchResults,
+                    _batchClassifier?.Labels ?? (IReadOnlyList<string>)Array.Empty<string>());
                 SetStatus("Kaydedildi: " + dialog.FileName);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -528,8 +573,9 @@ namespace ImageClassifier
         {
             _isBusy = busy;
             foreach (var b in new Control[] { btnSelectImage, btnSampleImage, btnTrain, btnReloadModel,
-                                              btnBrowseDataset, btnBatchFolder, btnBatchTest, numEpochs, numBatch })
+                                              btnBrowseDataset, btnBatchFolder, btnBatchTest, numEpochs, numBatch, rbFlower })
                 b.Enabled = !busy;
+            rbGeneral.Enabled = !busy && _general.IsLoaded;
             btnExportCsv.Enabled = !busy && _batchResults.Count > 0;
             UseWaitCursor = busy && !_isTraining;
         }

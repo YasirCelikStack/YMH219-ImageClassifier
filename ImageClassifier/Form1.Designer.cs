@@ -9,7 +9,8 @@ namespace ImageClassifier
             if (disposing)
             {
                 components?.Dispose();
-                _classifier.Dispose();
+                _flower.Dispose();
+                _general.Dispose();
                 pictureBox.Image?.Dispose();
             }
             base.Dispose(disposing);
@@ -20,6 +21,10 @@ namespace ImageClassifier
         private void InitializeComponent()
         {
             headerPanel = new Panel();
+            modePanel = new FlowLayoutPanel();
+            lblMode = new Label();
+            rbFlower = new RadioButton();
+            rbGeneral = new RadioButton();
             lblModelStatus = new Label();
             lblSubtitle = new Label();
             lblTitle = new Label();
@@ -73,6 +78,7 @@ namespace ImageClassifier
             statusStrip = new StatusStrip();
             lblStatus = new ToolStripStatusLabel();
             headerPanel.SuspendLayout();
+            modePanel.SuspendLayout();
             tabControl.SuspendLayout();
             tabPredict.SuspendLayout();
             predictLayout.SuspendLayout();
@@ -94,6 +100,7 @@ namespace ImageClassifier
             // headerPanel
             //
             headerPanel.BackColor = Color.FromArgb(30, 41, 59);
+            headerPanel.Controls.Add(modePanel);
             headerPanel.Controls.Add(lblModelStatus);
             headerPanel.Controls.Add(lblSubtitle);
             headerPanel.Controls.Add(lblTitle);
@@ -102,6 +109,45 @@ namespace ImageClassifier
             headerPanel.Name = "headerPanel";
             headerPanel.Size = new Size(1180, 72);
             headerPanel.TabIndex = 0;
+            //
+            // modePanel
+            //
+            modePanel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            modePanel.Controls.Add(lblMode);
+            modePanel.Controls.Add(rbFlower);
+            modePanel.Controls.Add(rbGeneral);
+            modePanel.Location = new Point(560, 22);
+            modePanel.Name = "modePanel";
+            modePanel.Size = new Size(316, 30);
+            modePanel.WrapContents = false;
+            //
+            // lblMode
+            //
+            lblMode.AutoSize = true;
+            lblMode.ForeColor = Color.FromArgb(148, 163, 184);
+            lblMode.Margin = new Padding(3, 6, 3, 0);
+            lblMode.Name = "lblMode";
+            lblMode.Text = "Model:";
+            //
+            // rbFlower
+            //
+            rbFlower.AutoSize = true;
+            rbFlower.Checked = true;
+            rbFlower.ForeColor = Color.White;
+            rbFlower.Margin = new Padding(6, 4, 3, 0);
+            rbFlower.Name = "rbFlower";
+            rbFlower.TabStop = true;
+            rbFlower.Text = "Çiçek (eğitilen)";
+            rbFlower.CheckedChanged += rbMode_CheckedChanged;
+            //
+            // rbGeneral
+            //
+            rbGeneral.AutoSize = true;
+            rbGeneral.ForeColor = Color.White;
+            rbGeneral.Margin = new Padding(6, 4, 3, 0);
+            rbGeneral.Name = "rbGeneral";
+            rbGeneral.Text = "Genel (1000 sınıf)";
+            rbGeneral.CheckedChanged += rbMode_CheckedChanged;
             //
             // lblTitle
             //
@@ -573,7 +619,7 @@ namespace ImageClassifier
             Controls.Add(headerPanel);
             Controls.Add(statusStrip);
             Font = new Font("Segoe UI", 9.75F);
-            MinimumSize = new Size(1000, 680);
+            MinimumSize = new Size(1120, 680);
             Name = "Form1";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "ML.NET Görüntü Sınıflandırıcı — YMH219";
@@ -581,6 +627,8 @@ namespace ImageClassifier
             Load += Form1_Load;
             headerPanel.ResumeLayout(false);
             headerPanel.PerformLayout();
+            modePanel.ResumeLayout(false);
+            modePanel.PerformLayout();
             tabControl.ResumeLayout(false);
             tabPredict.ResumeLayout(false);
             predictLayout.ResumeLayout(false);
@@ -614,6 +662,10 @@ namespace ImageClassifier
         private Label lblTitle;
         private Label lblSubtitle;
         private Label lblModelStatus;
+        private FlowLayoutPanel modePanel;
+        private Label lblMode;
+        private RadioButton rbFlower;
+        private RadioButton rbGeneral;
         private TabControl tabControl;
         private TabPage tabPredict;
         private TableLayoutPanel predictLayout;
