@@ -19,12 +19,17 @@
     <PackageReference Include="Microsoft.ML.Vision" Version="4.0.2" />
     <!-- ML.NET Vision'ın kullandığı TensorFlow'un Windows (CPU) kütüphanesi -->
     <PackageReference Include="SciSharp.TensorFlow.Redist" Version="2.3.1" />
+    <!-- Genel tanıma modu: hazır ONNX modelini ML.NET içinde çalıştırma -->
+    <PackageReference Include="Microsoft.ML.OnnxTransformer" Version="4.0.2" />
+    <!-- ONNX Runtime'ın yerel (native) kütüphanesi; ML.NET 4.0.2'nin kullandığı sürüm -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.18.1" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Eğitim veri seti ve test resimleri derleme çıktısına (bin/...) kopyalansın -->
     <None Include="Dataset\**\*.*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="TestImages\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="PretrainedModels\**\*.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
