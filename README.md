@@ -1,9 +1,13 @@
 # YMH219-ImageClassifier — ML.NET ile Görüntü Sınıflandırma
 
-Bir resmin hangi kategoriye ait olduğunu tahmin eden Windows Forms uygulaması.
-Model **ML.NET** ile **kodla** eğitilir (transfer learning, MobileNetV2); ardından eğitilen model
-uygulama içinden çağrılarak tahmin alınır. Örnek veri seti 5 çiçek türü içerir:
-**Papatya, Karahindiba, Gül, Ayçiçeği, Lale**.
+Bir resmin hangi kategoriye ait olduğunu tahmin eden Windows Forms uygulaması. İki modu vardır:
+
+| Mod | Model | Ne tanır? |
+|---|---|---|
+| **Çiçek** (ödevin ana kısmı) | Bu projede **ML.NET ile kodla eğitilen** model (MobileNetV2 üzerine transfer learning) | 5 çiçek: **Papatya, Karahindiba, Gül, Ayçiçeği, Lale** |
+| **Genel** | ImageNet'te önceden eğitilmiş MobileNetV2 (ONNX), ML.NET `ApplyOnnxModel` ile çalıştırılır | **1000 kategori**: hayvanlar, araçlar, yiyecekler, eşyalar... |
+
+Mod, pencerenin üstündeki **Model: Çiçek / Genel** seçimiyle değiştirilir; ekrandaki resim yeni modelle hemen tekrar tahmin edilir.
 
 > Nesne Tabanlı Programlama (YMH 219) — Ek Uygulama Ödevi
 
@@ -24,6 +28,8 @@ uygulama içinden çağrılarak tahmin alınır. Örnek veri seti 5 çiçek tür
 | `Microsoft.ML.ImageAnalytics` 4.0.2 | Resim dosyalarını bayt olarak okuma (`LoadRawImageBytes`) |
 | `Microsoft.ML.Vision` 4.0.2 | Görüntü sınıflandırma eğiticisi (`ImageClassificationTrainer`) |
 | `SciSharp.TensorFlow.Redist` 2.3.1 | ML.NET Vision'ın kullandığı TensorFlow (CPU, Windows x64) |
+| `Microsoft.ML.OnnxTransformer` 4.0.2 | Hazır ONNX modelini ML.NET hattında çalıştırma (`ApplyOnnxModel`) |
+| `Microsoft.ML.OnnxRuntime` 1.18.1 | ONNX Runtime yerel kütüphanesi (Genel mod) |
 
 ## Kurulum ve Çalıştırma
 
@@ -38,6 +44,8 @@ uygulama içinden çağrılarak tahmin alınır. Örnek veri seti 5 çiçek tür
    **Modeli Eğit** düğmesine basın. Eğitim bilgisayara göre 1-5 dakika sürer.
    - İlk eğitimde önceden eğitilmiş MobileNetV2 ağı internetten indirilir.
 5. Eğitim bitince **Tahmin** sekmesinde **Resim Seç...** ya da **Rastgele Test Resmi** ile deneyin.
+6. Çiçek dışı resimler (kedi, araba, bardak...) için üstten **Genel (1000 sınıf)** modunu seçin.
+   Bu mod eğitim gerektirmez; model dosyası depoda hazırdır (`PretrainedModels/`).
 
 Eğitilen model `bin\...\Model\model.zip` olarak kaydedilir; uygulama sonraki açılışlarda
 modeli otomatik yükler (tekrar eğitmeye gerek yoktur).
@@ -50,6 +58,7 @@ modeli otomatik yükler (tekrar eğitmeye gerek yoktur).
 - Tahmin edilen kategori ve **güven skoru (olasılık)**
 - **Tüm sınıfların olasılıkları** çubuk grafikle
 - Model kararsızsa uyarı (güven düşük ya da ilk iki sınıf birbirine çok yakın)
+- **Genel mod:** 1000 ImageNet sınıfından en olası 5'i ve olasılıkları
 
 **Eğitim (kodla)**
 - Veri seti klasörünü seçme; her alt klasör bir kategori
@@ -60,7 +69,8 @@ modeli otomatik yükler (tekrar eğitmeye gerek yoktur).
 **Toplu tahmin (isteğe bağlı geliştirmeler)**
 - Bir klasördeki tüm resimleri tahmin etme (alt klasörler dahil)
 - Alt klasör adı bilinen bir etiketse doğru/yanlış işaretleme ve toplam doğruluk
-- Sonuçları **CSV dosyasına kaydetme** (Excel'de Türkçe karakterlerle açılır)
+- Toplu tahmin seçili modelle (Çiçek ya da Genel) yapılır
+- Sonuçları **CSV dosyasına kaydetme** (Excel'de Türkçe karakterlerle açılır; "İlk 3 tahmin" sütunu dahil)
 - Satıra çift tıklayınca resmi Tahmin sekmesinde açma
 
 **Hata yönetimi**
@@ -89,6 +99,9 @@ modeli otomatik yükler (tekrar eğitmeye gerek yoktur).
 Resimler Creative Commons Attribution (CC BY 2.0) lisanslıdır; fotoğrafçıların listesi
 `ImageClassifier/Dataset/LICENSE.txt` dosyasındadır.
 
+Genel moddaki hazır model [ONNX Model Zoo](https://github.com/onnx/models)'dan alınmıştır (Apache 2.0);
+ayrıntılar `ImageClassifier/PretrainedModels/README.md` dosyasında.
+
 ### Kendi veri setinizle eğitmek
 Şu düzende bir klasör hazırlayıp **Eğitim → Klasör Seç...** ile seçin:
 ```
@@ -105,8 +118,13 @@ ImageClassifier/
 ├── Data/
 │   ├── ImageData.cs            Eğitim satırı: resim yolu + etiket
 │   ├── ModelInput.cs           Tahmin girdisi: resmin baytları
-│   └── ModelOutput.cs          Tahmin çıktısı: PredictedLabel + Score[]
+│   ├── ModelOutput.cs          Tahmin çıktısı: PredictedLabel + Score[]
+│   └── ImageNetData.cs         ONNX modelinin girdi (1×3×224×224) ve çıktı (1000 skor) sınıfları
 ├── ML/
+│   ├── IImageClassifier.cs     Ortak arayüz: Name, IsLoaded, Labels, Predict(...)
+│   ├── ImageNetClassifierService.cs  Genel mod: ONNX modelini ML.NET ile çalıştırır
+│   ├── ImageNetPreprocessor.cs Resim → 224×224 → normalize edilmiş sayı dizisi; softmax
+│   ├── BatchPredictor.cs       Klasörü verilen IImageClassifier ile tahmin eder
 │   ├── DatasetLoader.cs        Klasörü tarar → DatasetInfo (record); kuralları denetler
 │   ├── ModelTrainer.cs         ML.NET eğitim hattı, değerlendirme, kaydetme
 │   ├── ImageClassifierService.cs  Modeli yükler, tekli/toplu tahmin (IDisposable)
@@ -122,10 +140,14 @@ ImageClassifier/
 │   ├── ScoreBarsView.cs        Olasılık çubuklarını çizen özel kontrol (Control'den türetilmiş)
 │   └── ImageLoader.cs          Resmi dosyayı kilitlemeden yükler
 ├── Form1.cs                    Sadece arayüz mantığı
+├── PretrainedModels/           Hazır ImageNet modeli (mobilenetv2-12.onnx) + 1000 etiket
 ├── Dataset/                    Eğitim resimleri (kategori = klasör adı)
 └── TestImages/                 Eğitimde kullanılmayan deneme resimleri
 ```
 
+- **Arayüz ve çok biçimlilik:** `ImageClassifierService` (çiçek) ve `ImageNetClassifierService` (genel)
+  aynı `IImageClassifier` arayüzünü uygular. Form ve `BatchPredictor` sadece arayüzü bilir;
+  seçili model `ActiveClassifier` özelliğiyle değişir, tahmin kodu aynı kalır.
 - **Sorumlulukların ayrılması:** Form sadece arayüzle ilgilenir; eğitim `ModelTrainer`'da,
   tahmin `ImageClassifierService`'te, dosya kontrolü `ImageFileValidator`'da.
 - **Özel hata sınıfları:** `InvalidImageException`, `DatasetException`, `ModelLoadException`,
@@ -146,12 +168,22 @@ ImageClassifier/
 6. `Evaluate` → test setinde doğruluk, log-loss, karışıklık matrisi.
 7. `MapKeyToValue` → tahmin edilen anahtar tekrar metne çevrilir; model `model.zip` olarak kaydedilir.
 
+### Genel mod hattı (ImageNetClassifierService)
+1. `ImageNetPreprocessor`: resim 224×224'e küçültülür, pikseller [0,1] aralığına getirilir ve her kanal
+   ImageNet ortalaması/sapmasıyla normalize edilir (sıra: önce tüm R, sonra G, sonra B).
+2. `ApplyOnnxModel("output", "input", mobilenetv2-12.onnx)` → 1000 ham skor.
+3. Softmax ile olasılığa çevrilir, en yüksek 5 sınıf gösterilir.
+
 ## Bilinen Sınırlamalar / Geliştirme Notları
 
+- **Hiçbir model "her şeyi" tanımaz.** Genel mod ImageNet'in 1000 sınıfıyla sınırlıdır; örneğin
+  "insan" ayrı bir sınıf değildir, gül/lale/ayçiçeği de yoktur (papatya vardır). Bu yüzden çiçekler için
+  bizim eğittiğimiz model, diğer her şey için genel model daha iyidir.
+- Genel moddaki sınıf adları İngilizcedir (ImageNet etiketleri).
 - Sadece **64 bit Windows**'ta çalışır (TensorFlow kütüphanesi nedeniyle). ARM işlemcili Windows desteklenmez.
 - İlk eğitim için internet gerekir (MobileNetV2 ağı indirilir).
-- Model yalnızca eğitildiği kategorileri bilir: araba resmi verilirse bile 5 çiçekten birini seçer.
-  Bu durumda güven skoru genelde düşüktür ve uygulama "kararsız" uyarısı gösterir.
+- Çiçek modeli yalnızca eğitildiği kategorileri bilir: araba resmi verilirse bile 5 çiçekten birini seçer
+  (kapalı küme sınıflandırma). Böyle resimler için Genel mod kullanılmalıdır.
 - Veri seti küçük (175 resim) olduğu için benzer görünen türler (ör. gül–lale) bazen karışabilir.
 - Eğitim sırasında iptal düğmesi yoktur; eğitim bitene kadar diğer düğmeler kapalıdır.
 - Geliştirme fikirleri: GPU ile eğitim, veri artırma (döndürme/çevirme), kamera ile canlı tahmin.
