@@ -5,9 +5,9 @@ using Microsoft.ML;
 namespace ImageClassifier.ML
 {
     /// <summary>
-    /// Eğitilmiş modeli yükler ve tahmin yapar (modeli "tüketir").
+    /// Çiçek modu: bu projede ML.NET ile eğitilen modeli yükler ve tahmin yapar (modeli "tüketir").
     /// </summary>
-    public sealed class ImageClassifierService : IDisposable
+    public sealed class ImageClassifierService : IImageClassifier
     {
         private readonly MLContext _ml = new();
         private readonly object _lock = new();   // PredictionEngine çok iş parçacıklı güvenli değil
@@ -15,6 +15,13 @@ namespace ImageClassifier.ML
 
         public ModelInfo? Info { get; private set; }
         public bool IsLoaded => _engine != null;
+
+        public string Name => "Çiçek modeli (bu projede eğitilen)";
+
+        public string StatusText =>
+            !IsLoaded ? "Model yok — önce eğitin"
+            : Info != null ? $"Model hazır · {Info.Labels.Count} sınıf · %{Info.Accuracy * 100:0.#}"
+            : "Model hazır";
 
         /// <summary>Modelin bildiği sınıflar (Score sırasıyla).</summary>
         public IReadOnlyList<string> Labels => Info?.Labels ?? (IReadOnlyList<string>)Array.Empty<string>();
@@ -77,44 +84,6 @@ namespace ImageClassifier.ML
             watch.Stop();
 
             return BuildResult(imagePath, output, watch.Elapsed);
-        }
-
-        /// <summary>
-        /// Bir klasördeki tüm resimleri tahmin eder. Alt klasör adı modelin bildiği
-        /// bir etiketse onu "gerçek etiket" kabul eder (doğruluk hesaplamak için).
-        /// Hatalı dosyalar atlanmaz, hata mesajıyla listeye eklenir.
-        /// </summary>
-        public List<BatchItem> PredictFolder(string folder, IProgress<(int done, int total)>? progress = null)
-        {
-            if (!Directory.Exists(folder))
-                throw new DirectoryNotFoundException($"Klasör bulunamadı:\n{folder}");
-
-            var files = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
-                .Where(ImageFileValidator.HasSupportedExtension)
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            var known = new HashSet<string>(Labels, StringComparer.OrdinalIgnoreCase);
-            var results = new List<BatchItem>(files.Count);
-
-            for (int i = 0; i < files.Count; i++)
-            {
-                string file = files[i];
-                string parent = Path.GetFileName(Path.GetDirectoryName(file)) ?? "";
-                string? actual = known.Contains(parent) ? parent : null;
-
-                try
-                {
-                    results.Add(new BatchItem(Predict(file), file, actual, null));
-                }
-                catch (InvalidImageException ex)
-                {
-                    results.Add(new BatchItem(null, file, actual, ex.Message));
-                }
-
-                progress?.Report((i + 1, files.Count));
-            }
-            return results;
         }
 
         /// <summary>
