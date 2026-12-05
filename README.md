@@ -83,8 +83,10 @@ modeli otomatik yükler (tekrar eğitmeye gerek yoktur).
 | Varsayılan ayarlar | 50 epoch (erken durdurma açık), batch 10, öğrenme oranı 0.01, seed 1 |
 | Eğitim donanımı | CPU (GPU gerekmez) |
 
-> Eğitim donanımım ve sonuçlarım: **CPU: Intel Core i7 (14. nesil)**, eğitim süresi: **28 sn**,
-> test doğruluğu: **%83,3**, TestImages toplu tahmin doğruluğu: **_/25**.
+> Eğitim donanımım ve sonuçlarım: **CPU: Intel Core i7 (14. nesil)**, eğitim süresi: **10 sn**
+> (ilk eğitimde MobileNetV2 indirildiği için 28 sn), test doğruluğu: **%81,0** (sınıf ortalaması %83,9),
+> TestImages toplu tahmin doğruluğu: **21/25 (%84)**. En sık karışan sınıflar karahindiba–ayçiçeği (ikisi de sarı)
+> ve gül–lale.
 
 **Kendi veri setimle deneme:** Uygulamayı ayrıca Pexels'ten indirdiğim 4 hayvan sınıfıyla
 (siyam kedisi, tekir kedi, kaplan, zebra; 28 resim) eğittim. Kod hiç değişmeden çalıştı, çünkü
