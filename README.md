@@ -2,10 +2,8 @@
 
 Bir resmin hangi kategoriye ait olduğunu tahmin eden Windows Forms uygulaması.
 Model **ML.NET** ile **kodla** eğitilir (transfer learning, MobileNetV2); ardından eğitilen model
-uygulama içinden çağrılarak tahmin alınır. Veri seti **9 kategori** içerir:
-
-- **5 çiçek:** Papatya, Karahindiba, Gül, Ayçiçeği, Lale
-- **4 hayvan:** Siyam kedisi, Tekir kedi, Kaplan, Zebra
+uygulama içinden çağrılarak tahmin alınır. Örnek veri seti 5 çiçek türü içerir:
+**Papatya, Karahindiba, Gül, Ayçiçeği, Lale**.
 
 > Nesne Tabanlı Programlama (YMH 219) — Ek Uygulama Ödevi
 
@@ -77,21 +75,25 @@ modeli otomatik yükler (tekrar eğitmeye gerek yoktur).
 
 | Bilgi | Değer |
 |---|---|
-| Çiçek resimleri | TensorFlow *flower photos* setinin küçük alt kümesi (ML.NET örnek deposundaki `flower_photos_small_set`) |
-| Hayvan resimleri | [Pexels](https://www.pexels.com)'ten indirildi (Pexels lisansı: ücretsiz kullanım) |
-| Kategori sayısı | 9 — daisy, dandelion, roses, sunflowers, tulips, siamese cat, tabby cat, tiger, zebra |
-| Eğitim klasörü (`Dataset/`) | Çiçeklerde kategori başına 35, hayvanlarda kategori başına _ resim, toplam **_** (uygulama bunun %80'i ile eğitir, %20'si ile test eder) |
-| Ayrı test klasörü (`TestImages/`) | Her kategoriden 5 resim, toplam **45** — modelin eğitimde **hiç görmediği** resimler |
+| Veri seti | TensorFlow *flower photos* setinin küçük alt kümesi (ML.NET örnek deposundaki `flower_photos_small_set`) |
+| Kategori sayısı | 5 (daisy, dandelion, roses, sunflowers, tulips) |
+| Eğitim klasörü (`Dataset/`) | Her kategoriden 35 resim, toplam **175** (uygulama bunun %80'i ile eğitir, %20'si ile test eder) |
+| Ayrı test klasörü (`TestImages/`) | Her kategoriden 5 resim, toplam **25** — modelin eğitimde **hiç görmediği** resimler |
 | Model | MobileNetV2 üzerine transfer learning (`ImageClassificationTrainer`), 224×224 giriş |
 | Varsayılan ayarlar | 50 epoch (erken durdurma açık), batch 10, öğrenme oranı 0.01, seed 1 |
 | Eğitim donanımı | CPU (GPU gerekmez) |
 
-> Eğitim donanımım ve sonuçlarım: **CPU: Intel Core i7 (14. nesil)**, eğitim süresi: **_ sn**,
-> test doğruluğu: **%_**, TestImages toplu tahmin doğruluğu: **_/45**.
+> Eğitim donanımım ve sonuçlarım: **CPU: Intel Core i7 (14. nesil)**, eğitim süresi: **28 sn**,
+> test doğruluğu: **%83,3**, TestImages toplu tahmin doğruluğu: **_/25**.
 
-Çiçek resimleri Creative Commons Attribution (CC BY 2.0) lisanslıdır; fotoğrafçıların listesi
-`ImageClassifier/Dataset/LICENSE.txt` dosyasındadır. Hayvan resimleri Pexels lisansıyla kullanılmıştır;
-dosya adlarında fotoğrafçının adı yer alır.
+**Kendi veri setimle deneme:** Uygulamayı ayrıca Pexels'ten indirdiğim 4 hayvan sınıfıyla
+(siyam kedisi, tekir kedi, kaplan, zebra; 28 resim) eğittim. Kod hiç değişmeden çalıştı, çünkü
+kategoriler klasör adlarından okunuyor. En çok iki kedi türü karıştı (ör. bir siyam kedisi
+%64 siyam / %33,6 tekir); bu iki sınıf görsel olarak birbirine çok yakın. Bu resimler, depo boyutunu
+küçük tutmak için repoya eklenmedi.
+
+Resimler Creative Commons Attribution (CC BY 2.0) lisanslıdır; fotoğrafçıların listesi
+`ImageClassifier/Dataset/LICENSE.txt` dosyasındadır.
 
 ### Kendi veri setinizle eğitmek
 Şu düzende bir klasör hazırlayıp **Eğitim → Klasör Seç...** ile seçin:
@@ -119,7 +121,7 @@ ImageClassifier/
 │   ├── ModelPaths.cs           Model dosyalarının yolları
 │   ├── PredictionResult.cs     ClassScore, PredictionResult, BatchItem (record)
 │   ├── TrainingTypes.cs        TrainingSettings, TrainingProgress, TrainingReport
-│   └── LabelNames.cs           İngilizce etiket (klasör adı) → Türkçe ad
+│   └── LabelNames.cs           İngilizce etiket → Türkçe ad
 ├── Services/
 │   └── PredictionCsvExporter.cs  Toplu sonuçları CSV'ye yazar
 ├── UI/
@@ -154,10 +156,9 @@ ImageClassifier/
 
 - Sadece **64 bit Windows**'ta çalışır (TensorFlow kütüphanesi nedeniyle). ARM işlemcili Windows desteklenmez.
 - İlk eğitim için internet gerekir (MobileNetV2 ağı indirilir).
-- Model yalnızca eğitildiği kategorileri bilir: araba resmi verilirse bile 9 kategoriden birini seçer
-  (kapalı küme sınıflandırma).
+- Model yalnızca eğitildiği kategorileri bilir: araba resmi verilirse bile 5 çiçekten birini seçer.
   Bu durumda güven skoru genelde düşüktür ve uygulama "kararsız" uyarısı gösterir.
-- Veri seti küçük olduğu için benzer görünen türler (ör. karahindiba–ayçiçeği, siyam–tekir kedi) bazen karışabilir.
+- Veri seti küçük (175 resim) olduğu için benzer görünen türler (ör. gül–lale) bazen karışabilir.
 - Eğitim sırasında iptal düğmesi yoktur; eğitim bitene kadar diğer düğmeler kapalıdır.
 - Geliştirme fikirleri: GPU ile eğitim, veri artırma (döndürme/çevirme), kamera ile canlı tahmin.
 
